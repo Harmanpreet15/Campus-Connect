@@ -1,12 +1,10 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { createEvent } from '../api';
 
 const emptyForm = { title: '', club: '', category: 'Tech', date: '', seats: '' };
 
 export default function CreateEvent() {
-  const prefersReducedMotion = useReducedMotion();
   const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -35,11 +33,15 @@ export default function CreateEvent() {
 
   return (
     <main className='container'>
-      <span className='eyebrow'>Admin Console</span>
-      <h1>Create Event</h1>
-      <p className='muted'>Publish a new event to the campus calendar.</p>
+      <h1 style={{ fontSize: 'clamp(2rem, 4vw, 2.6rem)', marginBottom: 8 }}>
+        Create <span className='amber-word'>Event</span>
+      </h1>
+      <p className='muted' style={{ marginBottom: 24 }}>
+        Publish a new event to the campus calendar.
+      </p>
 
-      <section className='form-card'>
+      <section className='dark-card' style={{ maxWidth: 560 }}>
+        <span className='pill-label'>Event Details</span>
         <form className='form' onSubmit={handleSubmit}>
           <label>
             Title
@@ -81,16 +83,10 @@ export default function CreateEvent() {
               placeholder='e.g. 120'
             />
           </label>
-          {error && <p role='alert' className='error'>{error}</p>}
-          <motion.button
-            type='submit'
-            className='btn btn-primary'
-            disabled={saving}
-            whileHover={prefersReducedMotion || saving ? undefined : { y: -1 }}
-            whileTap={prefersReducedMotion || saving ? undefined : { scale: 0.98 }}
-          >
-            {saving ? 'Saving...' : 'Create event'}
-          </motion.button>
+          {error && <p role='alert' className='error-box'>{error}</p>}
+          <button type='submit' className='btn btn-primary' disabled={saving}>
+            {saving ? 'Saving...' : 'Create Event'}
+          </button>
         </form>
       </section>
     </main>

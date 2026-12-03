@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import ProbabilityGauge from '../components/ProbabilityGauge';
+import ServerLoader from '../components/ServerLoader';
 
 const ML_URL = import.meta.env.VITE_ML_URL || 'http://localhost:8000';
 
@@ -27,8 +28,7 @@ export default function Predict() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  async function handleSubmit(e) {
-    e.preventDefault();
+  async function runPrediction() {
     setError('');
     setResult(null);
     if (Object.values(form).some((v) => v === '')) {
@@ -61,19 +61,26 @@ export default function Predict() {
     }
   }
 
+  function handleSubmit(e) {
+    e.preventDefault();
+    runPrediction();
+  }
+
   const percent = result ? Math.round(result.placed_probability * 100) : 0;
 
   return (
     <main className='container'>
-      <span className='eyebrow'>Academic &amp; Career Insights</span>
-      <h1>Placement Predictor</h1>
-      <p className='muted'>
+      <h1 style={{ fontSize: 'clamp(2rem, 4vw, 2.8rem)', marginBottom: 10 }}>
+        Placement <span className='amber-word'>Predictor</span>
+      </h1>
+      <p className='muted' style={{ maxWidth: '60ch' }}>
         Demo only. The model is trained on made-up data. Never use a model like this
         to make real decisions about people.
       </p>
 
       <div className='predict-layout'>
-        <section className='form-card'>
+        <section className='dark-card'>
+          <span className='pill-label'>Profile Metrics</span>
           <form className='form' onSubmit={handleSubmit}>
             <label>
               CGPA (0 to 10)
@@ -116,44 +123,52 @@ export default function Predict() {
                 placeholder='e.g. 75'
               />
             </label>
-            {error && <p role='alert' className='error'>{error}</p>}
-            <motion.button
-              type='submit'
-              className='btn btn-primary'
-              disabled={loading}
-              whileHover={prefersReducedMotion || loading ? undefined : { y: -1 }}
-              whileTap={prefersReducedMotion || loading ? undefined : { scale: 0.98 }}
-            >
-              {loading ? 'Predicting...' : 'Predict Placement'}
-            </motion.button>
+
+            {error && (
+              <div
+                role='alert'
+                className='error-box'
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+              >
+                <span>{error}</span>
+                <button type='button' className='btn btn-outline' style={{ padding: '6px 12px', fontSize: '0.82rem' }} onClick={runPrediction}>
+                  Retry
+                </button>
+              </div>
+            )}
+
+            <button type='submit' className='btn btn-primary' disabled={loading}>
+              {loading ? 'Predicting...' : 'Predict'}
+            </button>
           </form>
         </section>
 
         <section aria-live='polite'>
-          {loading && (
-            <div className='predict-result-card predict-loader'>
-              <div className='spinner' aria-hidden='true' />
-              <p className='muted'>Evaluating profile metrics...</p>
-            </div>
-          )}
+          {loading && <ServerLoader />}
 
           {!loading && result && (
             <motion.article
-              className='predict-result-card'
-              initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3 }}
+              className='dark-card'
+              style={{ textAlign: 'center' }}
+              initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28 }}
             >
-              <span className='badge'>Prediction Result</span>
+              <span className='pill-label'>Prediction Result</span>
               <ProbabilityGauge percent={percent} label={result.label} />
-              <h2>{percent}% chance: {result.label}</h2>
-              <p className='muted'>Answered by model {result.model_version}</p>
+              <p className='muted' style={{ fontSize: '0.85rem', margin: 0 }}>
+                Answered by model {result.model_version}
+              </p>
             </motion.article>
           )}
 
           {!loading && !result && (
-            <div className='empty-state'>
-              <p>Enter your academic metrics and click <strong>Predict Placement</strong> to view the animated probability gauge.</p>
+            <div className='dark-card' style={{ textAlign: 'center' }}>
+              <span className='pill-label'>Result Preview</span>
+              <h2 style={{ fontSize: '1.5rem', marginBottom: 8 }}>Ready to Predict</h2>
+              <p className='muted' style={{ margin: 0 }}>
+                Enter your metrics on the left and click Predict to see your placement probability.
+              </p>
             </div>
           )}
         </section>

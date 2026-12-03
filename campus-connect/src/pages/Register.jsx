@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../AuthContext';
 
 export default function Register() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const prefersReducedMotion = useReducedMotion();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const shortPassword = password.length > 0 && password.length < 8;
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -27,59 +28,78 @@ export default function Register() {
   }
 
   return (
-    <main className='auth-shell'>
-      <div className='auth-card'>
-        <div className='auth-header'>
-          <span className='eyebrow'>Join CampusConnect</span>
-          <h1>Create account</h1>
-          <p className='muted'>Register to RSVP to events and explore campus life.</p>
+    <main className='container'>
+      <section className='dark-card auth-center'>
+        <div style={{ textAlign: 'center' }}>
+          <span className='pill-label'>Sign Up Here</span>
         </div>
+
+        <h1 style={{ fontSize: '2rem', textAlign: 'center', marginBottom: 8 }}>
+          Create <span className='amber-word'>Account</span>
+        </h1>
+        <p className='muted' style={{ textAlign: 'center', marginBottom: 24 }}>
+          Register to RSVP to campus events and explore insights.
+        </p>
 
         <form className='form' onSubmit={handleSubmit}>
           <label>
-            Name
+            Full Name
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder='Your full name'
+              placeholder='Enter Your Name'
               autoComplete='name'
             />
           </label>
+
           <label>
             Email
             <input
               type='email'
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder='you@university.edu'
+              placeholder='Enter Email Here'
               autoComplete='email'
             />
           </label>
+
           <label>
             Password (at least 8 characters)
-            <input
-              type='password'
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder='Minimum 8 characters'
-              autoComplete='new-password'
-            />
+            <div className='input-wrap'>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder='Minimum 8 characters'
+                autoComplete='new-password'
+                style={{ paddingRight: 60 }}
+              />
+              <button
+                type='button'
+                className='password-toggle'
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
-          {error && <p role='alert' className='error'>{error}</p>}
-          <motion.button
-            type='submit'
-            className='btn btn-primary'
-            disabled={saving}
-            whileHover={prefersReducedMotion || saving ? undefined : { y: -1 }}
-            whileTap={prefersReducedMotion || saving ? undefined : { scale: 0.98 }}
-          >
-            {saving ? 'Creating...' : 'Register'}
-          </motion.button>
+
+          {shortPassword && (
+            <p className='error-text'>Password must be at least 8 characters.</p>
+          )}
+
+          {error && <p role='alert' className='error-box'>{error}</p>}
+
+          <button type='submit' className='btn btn-primary' disabled={saving}>
+            {saving ? 'Creating...' : 'Sign Up'}
+          </button>
+
           <p className='form-footer'>
-            Already have an account? <Link to='/login'>Login</Link>
+            Already have an account? <Link to='/login'>Login Here</Link>
           </p>
         </form>
-      </div>
+      </section>
     </main>
   );
 }

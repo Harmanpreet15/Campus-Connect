@@ -1,27 +1,17 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
-import { Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { getEvents, getMyRsvps, rsvpEvent, cancelRsvp } from '../api';
 import { useAuth } from '../AuthContext';
 import EventCard from '../components/EventCard';
 import StatCard from '../components/StatCard';
-
-// Lazy-load the 3D hero canvas so Three.js is split into its own chunk
-const Hero3D = lazy(() => import('../components/Hero3D'));
-
-function HeroFallback() {
-  return (
-    <div className='hero-fallback' aria-hidden='true'>
-      <div className='hero-fallback-ring'>CC</div>
-    </div>
-  );
-}
+import ServerLoader from '../components/ServerLoader';
 
 const categories = ['All', 'Tech', 'Cultural', 'Sports'];
 
 /**
- * Staggered list animation settings.
- * Tweak `staggerChildren` (seconds between cards) or `duration` to adjust pacing.
+ * Staggered 2D list entrance settings.
+ * Tweak `staggerChildren` or `duration` to adjust pacing.
  */
 const gridVariants = {
   hidden: {},
@@ -33,25 +23,117 @@ const gridVariants = {
 };
 
 const cardVariants = {
-  hidden: { opacity: 0, y: 14 },
+  hidden: { opacity: 0, y: 12 },
   visible: {
     opacity: 1,
     y: 0,
-    transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+    transition: { duration: 0.28, ease: 'easeOut' },
   },
 };
+
+function HeroSideCard({ user, rsvpCount }) {
+  const { login } = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function handleQuickLogin(e) {
+    e.preventDefault();
+    setError('');
+    setSaving(true);
+    try {
+      await login(email, password);
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+    }
+  }
+
+  if (user) {
+    return (
+      <aside className='dark-card'>
+        <span className='pill-label'>Campus Highlights</span>
+        <h2 style={{ fontSize: '1.6rem', marginBottom: 10 }}>
+          Welcome, <span className='amber-word'>{user.name}</span>
+        </h2>
+        <p className='muted' style={{ marginBottom: 20 }}>
+          You currently have <strong style={{ color: 'var(--accent-amber)' }}>{rsvpCount}</strong> active{' '}
+          {rsvpCount === 1 ? 'RSVP' : 'RSVPs'}. Explore upcoming events below or check your placement odds.
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+          <Link to='/predict' className='btn btn-primary'>
+            Open Predictor
+          </Link>
+          {user.role === 'admin' && (
+            <Link to='/create' className='btn btn-outline'>
+              Create Event
+            </Link>
+          )}
+        </div>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className='dark-card'>
+      <div style={{ textAlign: 'center' }}>
+        <span className='pill-label'>Login Here</span>
+      </div>
+      <form className='form' onSubmit={handleQuickLogin}>
+        <label>
+          Email
+          <input
+            type='email'
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder='Enter Email Here'
+            autoComplete='email'
+          />
+        </label>
+        <label>
+          Password
+          <input
+            type='password'
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder='Enter Password Here'
+            autoComplete='current-password'
+          />
+        </label>
+        {error && <p role='alert' className='error-text'>{error}</p>}
+        <button type='submit' className='btn btn-primary' disabled={saving}>
+          {saving ? 'Logging in...' : 'Login'}
+        </button>
+        <p className='form-footer'>
+          Don&apos;t have an account? <Link to='/register'>Sign Up Here</Link>
+        </p>
+      </form>
+    </aside>
+  );
+}
 
 export default function Home() {
   const { user } = useAuth();
   const prefersReducedMotion = useReducedMotion();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const search = searchParams.get('q') || '';
+
   const [events, setEvents] = useState([]);
   const [myIds, setMyIds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
 
-  async function loadData() {
+  function setSearch(value) {
+    if (value) {
+      setSearchParams({ q: value }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  }
+
+  async function fetchEventsAndRsvps() {
     try {
       const eventList = await getEvents();
       setEvents(eventList);
@@ -69,9 +151,35 @@ export default function Home() {
     }
   }
 
+  function loadData() {
+    setLoading(true);
+    setError('');
+    fetchEventsAndRsvps();
+  }
+
   useEffect(() => {
-    loadData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    getEvents()
+      .then(async (eventList) => {
+        if (!active) return;
+        setEvents(eventList);
+        if (user) {
+          const mine = await getMyRsvps();
+          if (active) setMyIds(mine.map((e) => e.id));
+        } else {
+          setMyIds([]);
+        }
+        if (active) setError('');
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [user]);
 
   async function toggleRegister(id) {
@@ -81,7 +189,7 @@ export default function Home() {
       } else {
         await rsvpEvent(id);
       }
-      await loadData();
+      await fetchEventsAndRsvps();
     } catch (err) {
       alert(err.message);
     }
@@ -93,36 +201,22 @@ export default function Home() {
       (category === 'All' || e.category === category)
   );
 
-  if (loading) {
-    return (
-      <main className='container'>
-        <p className='muted'>Loading events...</p>
-      </main>
-    );
-  }
-  if (error) {
-    return (
-      <main className='container'>
-        <p role='alert' className='error'>
-          Could not load events: {error}
-        </p>
-      </main>
-    );
-  }
-
   return (
     <main className='container'>
       <section className='hero'>
         <div className='hero-copy'>
-          <span className='eyebrow'>University Calendar &amp; Societies</span>
-          <h1>CampusConnect</h1>
+          <h1>
+            Campus Events &amp;{' '}
+            <span className='amber-word'>Community</span>{' '}
+            Hub
+          </h1>
           <p>
-            Discover curated talks, cultural evenings, and intramural tournaments across campus,
-            and reserve your seat in one click.
+            Discover evening tech talks, cultural showcases, and campus tournaments.
+            Reserve your spot in one click and explore career insights.
           </p>
           <div className='hero-actions'>
             <a href='#events-section' className='btn btn-primary'>
-              Browse Events
+              Explore Events
             </a>
             <Link to='/predict' className='btn btn-outline'>
               Placement Predictor
@@ -130,16 +224,12 @@ export default function Home() {
           </div>
         </div>
 
-        <div className='hero-visual'>
-          <Suspense fallback={<HeroFallback />}>
-            <Hero3D />
-          </Suspense>
-        </div>
+        <HeroSideCard user={user} rsvpCount={myIds.length} />
       </section>
 
       <section className='stats' aria-label='Event statistics'>
-        <StatCard label='Total events' value={events.length} />
-        <StatCard label='Showing' value={filtered.length} />
+        <StatCard label='Total Events' value={events.length} />
+        <StatCard label='Showing Now' value={filtered.length} />
         <StatCard label='My RSVPs' value={myIds.length} />
       </section>
 
@@ -147,45 +237,69 @@ export default function Home() {
         <input
           type='text'
           className='search-input'
-          placeholder='Search events by title...'
+          placeholder='Filter events by title...'
+          aria-label='Filter events by title'
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          aria-label='Search events'
         />
-        <div className='chip-group' role='group' aria-label='Filter by category'>
-          {categories.map((c) => (
+        <div className='filter-pills' role='group' aria-label='Filter by category'>
+          {categories.map((cat) => (
             <button
-              key={c}
+              key={cat}
               type='button'
-              className={c === category ? 'chip active' : 'chip'}
-              onClick={() => setCategory(c)}
+              className={category === cat ? 'pill active' : 'pill'}
+              onClick={() => setCategory(cat)}
             >
-              {c}
+              {cat}
             </button>
           ))}
         </div>
       </section>
 
-      {filtered.length === 0 ? (
-        <div className='empty-state'>
-          <p>No events found matching your criteria.</p>
-        </div>
+      {loading ? (
+        <ServerLoader />
+      ) : error ? (
+        <section className='state-card' role='alert'>
+          <span className='pill-label'>Connection Issue</span>
+          <h2 style={{ marginBottom: 10 }}>Could not load events</h2>
+          <p className='muted' style={{ marginBottom: 22 }}>
+            {error}. The server may still be waking up.
+          </p>
+          <button type='button' className='btn btn-primary' onClick={loadData}>
+            Retry
+          </button>
+        </section>
+      ) : filtered.length === 0 ? (
+        <section className='state-card'>
+          <span className='pill-label'>No Results</span>
+          <h2 style={{ marginBottom: 10 }}>No matching events found</h2>
+          <p className='muted' style={{ marginBottom: 22 }}>
+            Try clearing your search or selecting another category.
+          </p>
+          <button
+            type='button'
+            className='btn btn-outline'
+            onClick={() => {
+              setSearch('');
+              setCategory('All');
+            }}
+          >
+            Reset Filters
+          </button>
+        </section>
       ) : (
         <motion.section
           className='grid'
-          variants={prefersReducedMotion ? undefined : gridVariants}
-          initial='hidden'
+          variants={gridVariants}
+          initial={prefersReducedMotion ? false : 'hidden'}
           animate='visible'
-          key={`${category}-${filtered.length}`}
+          aria-label='Campus events'
         >
-          {filtered.map((e) => (
-            <motion.div
-              key={e.id}
-              variants={prefersReducedMotion ? undefined : cardVariants}
-            >
+          {filtered.map((event) => (
+            <motion.div key={event.id} variants={cardVariants}>
               <EventCard
-                event={e}
-                isRegistered={myIds.includes(e.id)}
+                event={event}
+                isRegistered={myIds.includes(event.id)}
                 onToggle={user ? toggleRegister : null}
               />
             </motion.div>

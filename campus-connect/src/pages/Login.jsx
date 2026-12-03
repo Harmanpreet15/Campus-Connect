@@ -1,14 +1,13 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
 import { useAuth } from '../AuthContext';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const prefersReducedMotion = useReducedMotion();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -26,13 +25,18 @@ export default function Login() {
   }
 
   return (
-    <main className='auth-shell'>
-      <div className='auth-card'>
-        <div className='auth-header'>
-          <span className='eyebrow'>Member Access</span>
-          <h1>Welcome Back</h1>
-          <p className='muted'>Sign in to manage your campus event RSVPs.</p>
+    <main className='container'>
+      <section className='dark-card auth-center'>
+        <div style={{ textAlign: 'center' }}>
+          <span className='pill-label'>Login Here</span>
         </div>
+
+        <h1 style={{ fontSize: '2rem', textAlign: 'center', marginBottom: 8 }}>
+          Welcome <span className='amber-word'>Back</span>
+        </h1>
+        <p className='muted' style={{ textAlign: 'center', marginBottom: 24 }}>
+          Sign in to manage your campus event RSVPs.
+        </p>
 
         <form className='form' onSubmit={handleSubmit}>
           <label>
@@ -41,35 +45,44 @@ export default function Login() {
               type='email'
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder='you@university.edu'
+              placeholder='Enter Email Here'
               autoComplete='email'
             />
           </label>
+
           <label>
             Password
-            <input
-              type='password'
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder='Enter your password'
-              autoComplete='current-password'
-            />
+            <div className='input-wrap'>
+              <input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder='Enter Password Here'
+                autoComplete='current-password'
+                style={{ paddingRight: 60 }}
+              />
+              <button
+                type='button'
+                className='password-toggle'
+                onClick={() => setShowPassword((s) => !s)}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
+              >
+                {showPassword ? 'Hide' : 'Show'}
+              </button>
+            </div>
           </label>
-          {error && <p role='alert' className='error'>{error}</p>}
-          <motion.button
-            type='submit'
-            className='btn btn-primary'
-            disabled={saving}
-            whileHover={prefersReducedMotion || saving ? undefined : { y: -1 }}
-            whileTap={prefersReducedMotion || saving ? undefined : { scale: 0.98 }}
-          >
+
+          {error && <p role='alert' className='error-box'>{error}</p>}
+
+          <button type='submit' className='btn btn-primary' disabled={saving}>
             {saving ? 'Logging in...' : 'Login'}
-          </motion.button>
+          </button>
+
           <p className='form-footer'>
-            New here? <Link to='/register'>Create an account</Link>
+            Don&apos;t have an account? <Link to='/register'>Sign Up Here</Link>
           </p>
         </form>
-      </div>
+      </section>
     </main>
   );
 }
